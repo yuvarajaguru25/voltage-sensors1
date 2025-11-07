@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <title>Voltage Monitor</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    body { font-family: Arial, sans-serif; text-align: center; padding: 20px; }
+    input { padding: 8px; width: 60%; }
+    canvas { width: 80%; max-width: 600px; margin-top: 20px; }
+    #value { font-size: 2rem; margin-top: 10px; }
+  </style>
+</head>
+<body>
+  <h1>ESP32 Voltage Sensor</h1>
+  <p>Enter your ESP32’s /voltage URL (e.g. http://192.168.1.45/voltage)</p>
+  <input id="url" placeholder="http://http://192.168.172.33//voltage">
+  <button id="start">Start</button>
+
+  <div id="value">-- V</div>
+  <canvas id="chart"></canvas>
+
+  <script>
+    const urlInput = document.getElementById('url');
+    const startBtn = document.getElementById('start');
+    const valueEl = document.getElementById('value');
+    const ctx = document.getElementById('chart').getContext('2d');
+    const data = { labels: [], datasets: [{ label: 'Voltage (V)', data: [] }] };
+    const chart = new Chart(ctx, { type: 'line', data, options: { scales: { y: { beginAtZero: true } } } });
+    let timer = null;
+
+    startBtn.onclick = () => {
+      if (timer) { clearInterval(timer); timer = null; startBtn.textContent = 'Start'; return; }
+      const url = urlInput.value.trim();
+      if (!url) return alert('Enter ESP32 URL first');
+      startBtn.textContent = 'Stop';
+      timer = setInterval(async () => {
+        try {
+          const r = await fetch(url);
+          const j = await r.json();
+          const v = parseFloat(j.voltage);
+          const t = new Date().toLocaleTimeString();
+          valueEl.textContent = `${v.toFixed(2)} V`;
+          data.labels.push(t);
+          data.datasets[0].data.push(v);
+          if (data.labels.length > 30) { data.labels.shift(); data.datasets[0].data.shift(); }
+          chart.update();
+        } catch (e) {
+          console.error(e);
+          clearInterval(timer);
+          timer = null;
+          startBtn.textContent = 'Start';
+          alert('Error fetching data');
+        }
+      }, 1000);
+    };
+  </script>
+</body>
+</html>
